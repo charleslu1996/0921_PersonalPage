@@ -14,7 +14,7 @@
 ### 專案簡介
 本專案為一套專為台灣 22 縣市設計的 Full-Stack 開放資料 GIS 氣象監控平台。系統直接串接交通部中央氣象署（Central Weather Administration, CWA）的開放資料 API（資料集代碼：`F-C0032-001`），自動抓取全台今明 36 小時三時段之精準預報數據，並經過資料清洗、驗證與地理中心座標對應後，結構化寫入關聯式資料庫中。
 
-前端採用 **Next.js 14 (App Router)** 與 **Leaflet GIS** 引擎，提供雙向聯動的高互動性體驗：使用者可透過直觀的地圖標記點位、即時氣溫熱度色彩、各縣市分區檢索、原生 SVG 溫差走勢圖以及內建的資料庫檢查器，全面掌握台灣各地的氣候變化。全站採用極簡現代的 Dark Glassmorphism（毛玻璃暗色系）設計風格，並完整適配行動裝置與桌面端。
+前端採用 **Next.js 16 (App Router)**、**React 19** 與 **Leaflet GIS** 引擎，提供雙向聯動的高互動性體驗：使用者可透過直觀的地圖標記點位、即時氣溫熱度色彩、各縣市分區檢索、原生 SVG 溫差走勢圖以及內建的資料庫檢查器，全面掌握台灣各地的氣候變化。全站採用極簡現代的 Dark Glassmorphism（毛玻璃暗色系）設計風格，並完整適配行動裝置與桌面端。
 
 ---
 
@@ -41,9 +41,10 @@
   - 具備跨資料庫相容性，完美支援輕量化 SQLite 與雲端 PostgreSQL / Supabase。
 - **視覺化資料庫檢查器（Database Inspector Modal）**
   - 內建前端彈窗直接查詢後端資料庫儲存狀態，可即時審查資料表記錄總數、縣市統計、最後同步時間與個別縣市之資料庫原始資料。
-- **安全後端代理與記憶體智慧快取**
-  - 透過 Next.js 伺服器端 Route Handler 封裝 CWA API Key，杜絕金鑰暴露於用戶端。
-  - 內建 10 分鐘記憶體快取（TTL）機制與 HTTP Cache-Control header，大幅降低外部 API 請求負載。
+- **安全後端代理、快取防護與標頭強化**
+  - 透過 Next.js 伺服器端 Route Handler 封裝 CWA API Key，並於錯誤記錄與例外處理中自動遮罩敏感參數，杜絕金鑰與內部錯誤細節暴露。
+  - 內建 10 分鐘記憶體快取（TTL）與 60 秒強制更新冷卻機制（`/api/weather?refresh=true`），搭配 `/api/db` 的 `limit`（1–200）參數邊界驗證，降低 API 配額濫用與異常查詢風險。
+  - 全面配置 HTTP 安全標頭（`Content-Security-Policy`、`Strict-Transport-Security`、`X-Frame-Options`、`X-Content-Type-Options`、`Referrer-Policy`、`Permissions-Policy`）、隱藏 `X-Powered-By`，並針對 Leaflet 動態 Marker／Popup 內容進行 HTML 實體轉義以防範 DOM-based XSS。
 
 ---
 
@@ -51,8 +52,8 @@
 
 | 領域 / 層級 | 核心技術 | 說明與用途 |
 | :--- | :--- | :--- |
-| **前端框架** | **Next.js 14** (App Router) | 具備 SSR / Client 渲染優勢之現代全端 React 框架 |
-| **UI 函式庫** | **React 18** | 元件化架構、狀態管理與響應式介面渲染 |
+| **前端框架** | **Next.js 16** (App Router) | 具備 SSR / Client 渲染優勢之現代全端 React 框架 |
+| **UI 函式庫** | **React 19** | 元件化架構、狀態管理與響應式介面渲染 |
 | **程式語言** | **TypeScript 5** | 全站嚴格型別定義（資料介面、API Payload、GIS Meta） |
 | **GIS 地理圖資** | **Leaflet 1.9.4** | 輕量高相容地圖引擎、客製化 HTML/CSS Marker 與彈窗 |
 | **底圖圖磚服務** | **CartoDB Voyager / OpenStreetMap** | 現代簡約高對比地圖圖磚服務 |
@@ -73,7 +74,7 @@
 ├── .gitignore                # Git 版本控制忽略設定（node_modules, .env.local, .db）
 ├── README.md                 # 專案完整技術文件（本檔案）
 ├── design.md                 # 系統工程規格書與分階段設計架構指引
-├── next.config.mjs           # Next.js 專案設定檔（遠端地圖圖片來源宣告等）
+├── next.config.mjs           # Next.js 專案設定檔（HTTP 安全標頭、CSP 與遠端地圖圖片來源宣告）
 ├── package.json              # 專案依賴套件清單與啟動腳本
 ├── tsconfig.json             # TypeScript 嚴格編譯設定檔
 │
@@ -147,7 +148,7 @@ cp .env.example .env.local
 ## 6. 本地開發與啟動步驟 (Local Installation & Setup)
 
 ### 系統環境要求
-- **Node.js**：v18.17.0 以上（強烈推薦 **Node.js v20+** 以享有 Node.js 內建原生 SQLite 支援）
+- **Node.js**：v20.9.0 以上（強烈推薦 **Node.js v22.5+** 以享有 Node.js 內建原生 `node:sqlite` 支援）
 - **npm**：v9.0.0 以上
 
 ---
@@ -188,7 +189,7 @@ NEXT_PUBLIC_MAP_TILE_URL=https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{
   此腳本將自動讀取 `db/schema.sql` 定義在 `data/weather.db` 建立 `weather_forecasts` 資料表與索引，並將 sample 氣象預報資料寫入資料庫。
 
 - **方式 B：外部 PostgreSQL / Supabase 資料庫**
-  若您使用 Supabase 或自建 PostgreSQL，請在 SQL Editor 或 psql 命令列中載入並執行 [db/schema.sql](file:///c:/Users/amath701/.gemini/0921_PersonalPage/db/schema.sql)：
+  若您使用 Supabase 或自建 PostgreSQL，請在 SQL Editor 或 psql 命令列中載入並執行 [db/schema.sql](./db/schema.sql)：
   ```bash
   psql -d "你的_DATABASE_URL" -f db/schema.sql
   ```
@@ -261,7 +262,7 @@ Open your browser and navigate to: **[https://0921-personal-page.vercel.app/](ht
    - `DATABASE_URL`：若串接 Supabase / 外部 PostgreSQL，請於此處設定連線網址（選填）。
 
 4. **點擊 Deploy 開始部署**：
-   - Next.js 14 會自動執行 `npm run build`，並將 App Router 與 API Route Handlers 轉為 Edge / Serverless Functions。
+   - Next.js 16 會自動執行 `npm run build`，並將 App Router 與 API Route Handlers 轉為 Edge / Serverless Functions。
    - 部署完成後即可直接造訪線上正式網址：**[https://0921-personal-page.vercel.app/](https://0921-personal-page.vercel.app/)**。
 
 ---
