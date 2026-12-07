@@ -41,15 +41,22 @@ export async function GET(request: NextRequest) {
         'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
       },
     });
-  } catch (error: any) {
-    console.error('API /api/weather error:', error);
+  } catch (error: unknown) {
+    const rawMessage = error instanceof Error ? error.message : 'Unknown error';
+    const apiKey = process.env.CWA_API_KEY;
+    let safeLogMessage = rawMessage.replace(/([?&]Authorization=)[^&\s]+/gi, '$1[REDACTED]');
+    if (apiKey) {
+      safeLogMessage = safeLogMessage.split(apiKey).join('[REDACTED]');
+      safeLogMessage = safeLogMessage.split(encodeURIComponent(apiKey)).join('[REDACTED]');
+    }
+    console.error('API /api/weather error:', safeLogMessage);
     return NextResponse.json(
       {
         success: false,
         datasetDescription: '',
         updatedAt: new Date().toISOString(),
         data: [],
-        error: error.message || 'Failed to fetch weather data from CWA',
+        error: 'Internal server error',
       },
       { status: 500 }
     );

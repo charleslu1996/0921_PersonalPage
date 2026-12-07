@@ -173,6 +173,5 @@ export function getDatabaseStats() {
       start: latest.min_time || null,
       end: latest.max_time || null,
     },
-    databaseFile: 'data/weather.db',
   };
 }

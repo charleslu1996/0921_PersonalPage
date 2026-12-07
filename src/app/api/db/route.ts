@@ -7,7 +7,8 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const locationParam = searchParams.get('location') || undefined;
-    const limit = parseInt(searchParams.get('limit') || '100', 10);
+    const rawLimit = Number.parseInt(searchParams.get('limit') || '100', 10);
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 200) : 100;
 
     const stats = getDatabaseStats();
     const records = queryWeatherForecastsFromDb(locationParam, limit);
@@ -18,12 +19,12 @@ export async function GET(request: NextRequest) {
       count: records.length,
       data: records,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('API /api/db error:', error);
     return NextResponse.json(
       {
         success: false,
-        error: error.message || 'Failed to query database',
+        error: 'Internal server error',
       },
       { status: 500 }
     );

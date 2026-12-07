@@ -72,8 +72,8 @@ export default function DatabaseModal({ isOpen, onClose }: DatabaseModalProps) {
               <span className="val">{stats.uniqueLocations} 縣市</span>
             </div>
             <div className="db-stat-item">
-              <span className="lbl">資料庫檔案</span>
-              <span className="val">{stats.databaseFile}</span>
+              <span className="lbl">資料庫引擎</span>
+              <span className="val">SQLite (weather_forecasts)</span>
             </div>
             <div className="db-stat-item">
               <button

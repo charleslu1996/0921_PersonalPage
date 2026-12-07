@@ -4,6 +4,15 @@ import React, { useEffect, useRef } from 'react';
 import { CountyWeather } from '@/types/weather';
 import 'leaflet/dist/leaflet.css';
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 interface TaiwanMapProps {
   counties: CountyWeather[];
   selectedCounty: string;
@@ -88,11 +97,23 @@ export default function TaiwanMap({
       if (avgTemp >= 30) tempClass = 'temp-hot';
       else if (avgTemp <= 20) tempClass = 'temp-cool';
 
+      const shortName = escapeHtml(c.locationName.replace(/(市|縣)/, ''));
+      const safeAvgTemp = escapeHtml(String(avgTemp));
+      const safeLocationName = escapeHtml(c.locationName);
+      const safeRegion = escapeHtml(c.region);
+      const safeWeather = escapeHtml(c.current.weather);
+      const safeMinTemp = escapeHtml(String(c.current.minTemp));
+      const safeMaxTemp = escapeHtml(String(c.current.maxTemp));
+      const safeRainProb = escapeHtml(String(c.current.rainProb));
+      const safeComfort = escapeHtml(c.current.comfort);
+      const safeLat = escapeHtml(Number(c.latitude).toFixed(2));
+      const safeLng = escapeHtml(Number(c.longitude).toFixed(2));
+
       const html = `
         <div class="custom-gis-marker ${tempClass} ${isSelected ? 'selected' : ''}">
           <div class="marker-pin">
-            <span class="marker-name">${c.locationName.replace(/(市|縣)/, '')}</span>
-            <span class="marker-temp">${avgTemp}°</span>
+            <span class="marker-name">${shortName}</span>
+            <span class="marker-temp">${safeAvgTemp}°</span>
           </div>
           <div class="marker-pulse"></div>
         </div>
@@ -110,13 +131,13 @@ export default function TaiwanMap({
 
       const popupHtml = `
         <div class="gis-popup-card">
-          <div class="popup-title">${c.locationName} <span class="popup-region">(${c.region})</span></div>
-          <div class="popup-weather">${c.current.weather}</div>
+          <div class="popup-title">${safeLocationName} <span class="popup-region">(${safeRegion})</span></div>
+          <div class="popup-weather">${safeWeather}</div>
           <div class="popup-grid">
-            <div><span class="lbl">氣溫:</span> <strong>${c.current.minTemp}°C ~ ${c.current.maxTemp}°C</strong></div>
-            <div><span class="lbl">降雨率:</span> <strong>${c.current.rainProb}%</strong></div>
-            <div><span class="lbl">舒適度:</span> <strong>${c.current.comfort}</strong></div>
-            <div><span class="lbl">座標:</span> ${c.latitude.toFixed(2)}°N, ${c.longitude.toFixed(2)}°E</div>
+            <div><span class="lbl">氣溫:</span> <strong>${safeMinTemp}°C ~ ${safeMaxTemp}°C</strong></div>
+            <div><span class="lbl">降雨率:</span> <strong>${safeRainProb}%</strong></div>
+            <div><span class="lbl">舒適度:</span> <strong>${safeComfort}</strong></div>
+            <div><span class="lbl">座標:</span> ${safeLat}°N, ${safeLng}°E</div>
           </div>
         </div>
       `;

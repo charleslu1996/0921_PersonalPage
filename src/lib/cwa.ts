@@ -41,6 +41,16 @@ let cachedData: {
 } | null = null;
 
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const MIN_REFRESH_INTERVAL_MS = 60 * 1000; // 60 seconds cooldown for forceRefresh
+
+function redactSensitiveText(text: string, apiKey?: string): string {
+  let sanitized = text.replace(/([?&]Authorization=)[^&\s]+/gi, '$1[REDACTED]');
+  if (apiKey) {
+    sanitized = sanitized.split(apiKey).join('[REDACTED]');
+    sanitized = sanitized.split(encodeURIComponent(apiKey)).join('[REDACTED]');
+  }
+  return sanitized;
+}
 
 export async function fetchCwaForecasts(forceRefresh = false): Promise<{
   datasetDescription: string;
@@ -48,12 +58,18 @@ export async function fetchCwaForecasts(forceRefresh = false): Promise<{
   data: CountyWeather[];
 }> {
   const now = Date.now();
-  if (!forceRefresh && cachedData && now - cachedData.timestamp < CACHE_TTL_MS) {
-    return {
-      datasetDescription: cachedData.datasetDescription,
-      updatedAt: new Date(cachedData.timestamp).toISOString(),
-      data: cachedData.data,
-    };
+  if (cachedData) {
+    const cacheAge = now - cachedData.timestamp;
+    const withinNormalTtl = !forceRefresh && cacheAge < CACHE_TTL_MS;
+    const withinRefreshCooldown = forceRefresh && cacheAge < MIN_REFRESH_INTERVAL_MS;
+
+    if (withinNormalTtl || withinRefreshCooldown) {
+      return {
+        datasetDescription: cachedData.datasetDescription,
+        updatedAt: new Date(cachedData.timestamp).toISOString(),
+        data: cachedData.data,
+      };
+    }
   }
 
   const apiKey = process.env.CWA_API_KEY;
@@ -62,17 +78,23 @@ export async function fetchCwaForecasts(forceRefresh = false): Promise<{
   }
 
   const baseUrl = process.env.CWA_API_BASE_URL || 'https://opendata.cwa.gov.tw/api/v1/rest/datastore';
-  const url = `${baseUrl}/F-C0032-001?Authorization=${apiKey}&format=JSON`;
+  const url = `${baseUrl}/F-C0032-001?Authorization=${encodeURIComponent(apiKey)}&format=JSON`;
 
-  const response = await fetch(url, {
-    next: { revalidate: 600 },
-    headers: {
-      Accept: 'application/json',
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      next: { revalidate: 600 },
+      headers: {
+        Accept: 'application/json',
+      },
+    });
+  } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : 'Network error';
+    throw new Error(`Failed to reach CWA API: ${redactSensitiveText(rawMsg, apiKey)}`);
+  }
 
   if (!response.ok) {
-    throw new Error(`CWA API responded with HTTP status ${response.status}: ${response.statusText}`);
+    throw new Error(`CWA API responded with HTTP status ${response.status}`);
   }
 
   const rawJson = (await response.json()) as CwaApiResponse;
